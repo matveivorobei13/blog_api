@@ -1,4 +1,4 @@
-const { z } = require("zod")
+import { z } from "zod"
 
 const register = z.object({
     name: z.string()
@@ -27,8 +27,11 @@ const post = z.object({
     content: z.string().min(20, {message: "контент поста должен быть не менее 20 символов"}).trim()
 })
 
-module.exports = {
+
+
+export {
     register,
     login,
     post
+    
 }

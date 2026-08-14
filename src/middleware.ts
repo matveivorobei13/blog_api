@@ -1,9 +1,12 @@
-const multer = require("multer")
-const path = require("path");
-const jwt = require("jsonwebtoken")
-
-function schemasValidate(schema){
-    return function(req, res, next){
+import { NextFunction } from "express";
+import { Request, Response } from "express";
+import multer from "multer"
+import path from "path"
+import jwt from "jsonwebtoken"
+import z from "zod"
+import { User } from "./types"
+function schemasValidate(schema: z.ZodType){
+    return function(req: Request, res: Response, next: NextFunction){
         const data = schema.safeParse(req.body)
         
         if(!data.success){
@@ -19,7 +22,7 @@ function schemasValidate(schema){
     }
 }
 
-const fileFilter = (req, file, cb) => {
+const fileFilter = (req: Request, file: Express.Multer.File, cb: multer.FileFilterCallback) => {
   const allowedTypes = /jpeg|jpg|png|webp/;
 
   const ext = path.extname(file.originalname).toLowerCase();
@@ -36,19 +39,19 @@ const fileFilter = (req, file, cb) => {
 };
 
 const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
+  destination: (req: Request, file, cb) => {
     cb(null, "uploads/");
   },
 
 
 
-  filename: (req, file, cb) => {
+  filename: (req: Request, file, cb) => {
     const uniqueName = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
     cb(null, uniqueName + path.extname(file.originalname));
   }
 });
 
-function fileMiddleware(req, res, next){
+function fileMiddleware(req: Request, res: Response, next: NextFunction){
     if(!req.file){
         return res.json({status: "error", message: "вы не добавили файл"})
     }
@@ -66,15 +69,15 @@ const upload = multer({
   fileFilter
 });
 
-async function authMiddleware(req, res, next) {
-    const auth = req.headers["authorization"]
+async function authMiddleware(req: Request, res: Response, next: NextFunction) {
+    const auth = req.headers["authorization"] as string
     if(!auth) return res.status(401).json({status: "error", message: "токен отсутствует"})
-    const token = auth.split(' ')[1]
+    const token: string = auth.split(' ')[1]
     
 
     
     try{
-      const result = jwt.verify(token, process.env.JWT_SECRERT)
+      const result = jwt.verify(token, process.env.JWT_SECRET as string) as User
       req.user = result
       
       next()
@@ -84,7 +87,7 @@ async function authMiddleware(req, res, next) {
     }
 }
 
-module.exports = {
+export {
     schemasValidate,
     upload,
     fileMiddleware,

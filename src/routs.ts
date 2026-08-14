@@ -1,10 +1,11 @@
 
-const express = require("express")
-const router = express.Router()
+import express from "express";
+const router = express.Router();
 
-const controllers = require("./controllers.js")
-const middleware = require("./middleware.js")
-const schemas = require("./schemas.js")
+import * as controllers from "./controllers"
+import * as middleware from "./middleware"
+import * as schemas from "./schemas"
+
 
 
 // АВТОРИЗАЦИЯ //
@@ -69,4 +70,4 @@ router.get("/comments/get_comments/:id",
 )
 
 router.post("/auth/logout", controllers.logOutController)
-module.exports = router
+export = router

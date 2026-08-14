@@ -1,8 +1,11 @@
-const services = require("./services")
-const { z } = require("zod")
-async function registerController(req, res){
+import * as services from "./services.js"
+import { z } from 'zod'
+import { Request, Response } from "express";
+import { Params } from "./types"
+import * as Types from "./types"
+async function registerController(req: Request<{}, any, Types.Register>, res: Response){
     try{
-        const imgPath = req.file.filename
+        const imgPath = req.file!.filename
         const userDate = req.body
 
         const {user, access, refresh} = await services.registerService(
@@ -17,16 +20,19 @@ async function registerController(req, res){
         return res.json({status: "ok", user: user, access: access})
     }
     catch(e){
-        if (e.message === 'EMAIL_ALREADY_EXISTS') return res.status(409).json({ message: 'Email занят' });
-        if (e.message === 'NAME_ALREADY_EXISTS') return res.status(409).json({ message: 'Имя занято' });
-        console.error(e)
+        if(e instanceof Error){
+            if (e.message === 'EMAIL_ALREADY_EXISTS') return res.status(409).json({ message: 'Email занят' });
+            if (e.message === 'NAME_ALREADY_EXISTS') return res.status(409).json({ message: 'Имя занято' });
+            
+        }
+        
         return res.status(500).json({ message: 'Ошибка сервера' });
     }
     
     
 }
 
-async function loginController(req, res){
+async function loginController(req: Request<{}, any, Types.Login>, res: Response){
     try{
         const loginData = req.body
 
@@ -40,15 +46,18 @@ async function loginController(req, res){
         return res.json({status: "ok", user: user, access: access})
     }
     catch(e){
-        if(e.message === "INCORECT_DATA") return res.json({status: "error", message: "неправильное имя или пароль"})
-        console.error(e)
-         return res.status(500).json({ message: 'Ошибка сервера' });
+        if(e instanceof Error){
+            if(e.message === "INCORECT_DATA") return res.json({status: "error", message: "неправильное имя или пароль"})
+        }
+        
+        
+        return res.status(500).json({ message: 'Ошибка сервера' });
     }
 }
 
-async function meController(req, res){
+async function meController(req: Request, res: Response){
     try{
-        userId = req.user.id
+        const userId = req.user!.id
         
         const user = await services.meService(userId)
 
@@ -63,8 +72,8 @@ async function meController(req, res){
    
 }
 
-async function refreshController(req, res){
-    const refreshToken = req.cookies.refresh
+async function refreshController(req: Request, res: Response){
+    const refreshToken = req.cookies.refresh as string
 
     if(!refreshToken){
         return res.status(401).json({ status: "error", message: "Рефреш токен отсутствует" })
@@ -80,20 +89,23 @@ async function refreshController(req, res){
         return res.json({ status: "ok", acces: access });
     }
     catch(e){
-         if (e.message === "TOKEN_NOT_FOUND" || e.message === "TOKEN_EXPIRED") {
+        if(e instanceof Error){
+            if (e.message === "TOKEN_NOT_FOUND" || e.message === "TOKEN_EXPIRED") {
             // Если токен взломан или протух — заставляем юзера логиниться заново
             return res.status(401).json({ status: "error", message: "Сессия истекла. Войдите заново" });
         }
+         
+        }
         return res.status(500).json({ status: "error", message: "Ошибка сервера" });
     
-    }
+    }   
 }
 
 
-async function uploadPostController(req, res) {
+async function uploadPostController(req: Request<{}, any, Types.Post>, res: Response) {
     try{
          const post = req.body
-        const id = req.user.id
+        const id = req.user!.id
 
         const newPost = await services.uploadPostService(post, id)
         return res.json({status:"ok", message:"пост опубликован", post: newPost})
@@ -106,10 +118,10 @@ async function uploadPostController(req, res) {
     
 }
 
-async function updatePostController(req, res) {
+async function updatePostController(req: Request<Params, any, Types.Post>, res: Response) {
     try{
-        const author_id = req.user.id
-        const post_id = req.params.id
+        const author_id = req.user!.id
+        const post_id = parseInt(req.params.id, 10)
         if(isNaN(post_id) || post_id <= 0)  return res.status(400).json({ 
                                                     status: "error", 
                                                     message: "Неверный формат ID. Ожидалось положительное число." 
@@ -120,38 +132,44 @@ async function updatePostController(req, res) {
         return res.json({status: "ok", message: "пост обновлен", post: updatedPost})
     }
     catch(e){
-        if (e.message === "POST_NOT_FOUND") return res.status(404).json({ status: "error", message: "Пост не найден" });
-        if (e.message === "FORBIDDEN") return res.status(403).json({ status: "error", message: "Вы не можете редактировать чужой пост" });
-        console.error(e)
+        if(e instanceof Error){
+            if (e.message === "POST_NOT_FOUND") return res.status(404).json({ status: "error", message: "Пост не найден" });
+            if (e.message === "FORBIDDEN") return res.status(403).json({ status: "error", message: "Вы не можете редактировать чужой пост" });
+        }
+        
+        
         return res.status(500).json({ status: "error", message: "Ошибка сервера" });
     }
    
 }
 
-async function deletePostController(req, res) {
+async function deletePostController(req: Request<Params>, res: Response) {
     try{
-        const post_id = req.params.id
-        const author_id = req.user.id
+        const post_id = parseInt(req.params.id, 10)
+        const author_id = req.user!.id
         if(isNaN(post_id) || post_id <= 0)  return res.status(400).json({ 
                                                     status: "error", 
                                                     message: "Неверный формат ID. Ожидалось положительное число." 
                                                 });
 
-        const deletePost = await services.deletePostService(post_id, author_id)
+        await services.deletePostService(post_id, author_id)
         return res.json({status: "ok", message: "пост удален"})
     }
     catch(e){
-        if (e.message === "POST_NOT_FOUND") return res.status(404).json({ status: "error", message: "Пост не найден" });
-        if (e.message === "FORBIDDEN") return res.status(403).json({ status: "error", message: "Вы не можете удалить чужой пост" });
-        console.error(e)
+        if(e instanceof Error){
+            if (e.message === "POST_NOT_FOUND") return res.status(404).json({ status: "error", message: "Пост не найден" });
+            if (e.message === "FORBIDDEN") return res.status(403).json({ status: "error", message: "Вы не можете удалить чужой пост" });
+        }
+        
+       
         return res.status(500).json({ status: "error", message: "Ошибка сервера" });
     }
 
 }
 
-async function getPostsController(req, res) {
+async function getPostsController(req: Request, res: Response) {
     try{
-        const page = parseInt(req.query.page, 10) || 1
+        const page = parseInt(req.query.page as string, 10) || 1
         if(isNaN(page) || page <= 0)  return res.status(400).json({ 
                                                     status: "error", 
                                                     message: "Неверный формат ID. Ожидалось положительное число." 
@@ -167,7 +185,7 @@ async function getPostsController(req, res) {
     
 }
 
-async function getPostController(req, res) {
+async function getPostController(req: Request<Params>, res: Response) {
     try{
         const id = parseInt(req.params.id)
         if(isNaN(id) || id <= 0)  return res.status(400).json({ 
@@ -186,7 +204,7 @@ async function getPostController(req, res) {
     
 }
 
-async function searchPostController(req, res) {
+async function searchPostController(req: Request, res: Response) {
     try{
         const search = req.query.search
 
@@ -211,16 +229,16 @@ async function searchPostController(req, res) {
     }
 }
 
-async function uploadCommentController(req, res) {
+async function uploadCommentController(req: Request<Params>, res: Response) {
     try{
-        const author_id = req.user.id
+        const author_id = req.user!.id
         const post_id = parseInt(req.params.id, 10)
         if(isNaN(post_id) || post_id <= 0)  return res.status(400).json({ 
                                                     status: "error", 
                                                     message: "Неверный формат ID. Ожидалось положительное число." 
                                                 });
 
-        const text = req.body.text 
+        const text = req.body.text as string 
         const schema = z.string().min(1).trim()
 
         const result = schema.safeParse(text)
@@ -237,34 +255,40 @@ async function uploadCommentController(req, res) {
         return res.json({status: "ok", comment: comment})
     }
     catch(e){
-        if(e.message === "POST_NOT_FOUND") return res.status(404).json({ status: "error", message: "Пост не найден" });
-        console.error(e)
+        if(e instanceof Error){
+            if(e.message === "POST_NOT_FOUND") return res.status(404).json({ status: "error", message: "Пост не найден" });
+        }
+        
+        
         return res.status(500).json({ status: "error", message: "Ошибка сервера" });
     }
     
 }
 
-async function deleteCommentController(req, res){
+async function deleteCommentController(req: Request<Params>, res: Response){
     try{
-        console.log(req.params.id)
+        
         const commentId = parseInt(req.params.id, 10)
         console.log(commentId)
         if(isNaN(commentId) || commentId <= 0) return res.status(400).json({ 
                                                     status: "error", 
                                                     message: "Неверный формат ID. Ожидалось положительное число." 
                                                 });
-        const comment = await services.deleteCommentService(req.user.id, commentId)
+        await services.deleteCommentService(req.user!.id, commentId)
         return res.json({status: "ok", message: "коментарий удален"})
     }
     catch(e){
-        if(e.message === "COMMENT_NOT_FOUND") return res.status(404).json({status: "error", message: "коментарий не найден"})
-        if(e.message === "FORBIDDEN") return res.status(403).json({status: "error", message: "вы не можете удалить чужой коментарий"})
+        if(e instanceof Error){
+            if(e.message === "COMMENT_NOT_FOUND") return res.status(404).json({status: "error", message: "коментарий не найден"})
+            if(e.message === "FORBIDDEN") return res.status(403).json({status: "error", message: "вы не можете удалить чужой коментарий"})
+        }
+        
         return res.status(500).json({ status: "error", message: "Ошибка сервера" });
     }
     
 }
 
-async function getCommentsController(req, res){
+async function getCommentsController(req: Request<Params>, res: Response){
     try{
         const post_id = parseInt(req.params.id, 10)
         if(isNaN(post_id) || post_id <= 0)  return res.status(400).json({ 
@@ -281,23 +305,26 @@ async function getCommentsController(req, res){
     
 }
 
-async function logOutController(req, res) {
+async function logOutController(req: Request, res: Response) {
     try{
-        const token = req.cookies.refresh
+        const token = req.cookies.refresh as string
         if(!token) return res.status(401).json({status: "error", message: "токена нет"})
-        const deleteToken = await services.logOutService(token)
+        await services.logOutService(token)
         res.clearCookie("refresh", {
             httpOnly: true
         })
         return res.json({status: "ok", message: "вы выйшли из аккаунта"})
     }
     catch(e){
-        if(e.message === "TOKEN_NOT_FOUND") return res.status(401).json({status: "error", message: "токен не найден"})
-        console.error(e)
+        if(e instanceof Error){
+            if(e.message === "TOKEN_NOT_FOUND") return res.status(401).json({status: "error", message: "токен не найден"})
+        }
+        
+        
         return res.status(500).json({ status: "error", message: "Ошибка сервера" });
     }
 }
-module.exports = {
+export {
     registerController,
     loginController,
     meController,
